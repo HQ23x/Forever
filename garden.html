@@ -1085,7 +1085,33 @@ const Landscape=(()=>{
  }
  // Two irregular drifts on either side of the stepping stones. Each month has
  // its own seed, so skipped letters always have a place when they are opened.
- function orchard(q,v,visible){
+ function hundredTree(q){
+ const rand=seed(427100);
+ q.save();q.translate(210,638);
+ const glow=q.createRadialGradient(0,-120,5,0,-120,235);
+ glow.addColorStop(0,'#ffe39aaa');glow.addColorStop(1,'#ffe39a00');
+ q.fillStyle=glow;q.fillRect(-240,-360,480,480);
+ q.lineCap='round';
+ function branch(x,y,a,len,w,n){
+ const X=x+Math.sin(a)*len,Y=y-Math.cos(a)*len;
+ q.beginPath();q.moveTo(x,y);q.quadraticCurveTo(x+(X-x)*.3+len*.12,(Y+y)/2,X,Y);
+ q.strokeStyle='#502f30';q.lineWidth=w;q.stroke();
+ q.strokeStyle='#a66651';q.lineWidth=w*.36;q.stroke();
+ if(n){for(let k of [-1,1])branch(X,Y,a*.82+k*(.23+rand()*.69),len*(.61+rand()*.23),w*.67,n-1)}
+ else for(let j=0;j<26;j++){
+ let b=rand()*6.28,r=rand()*35;
+ q.fillStyle=['#ac5266bb','#e68299dc','#ffb5bfd9','#ffe2d7ed'][Math.floor(j/7)];
+ q.beginPath();q.arc(X+Math.sin(b)*r,Y+Math.cos(b)*r*.65-j*.54,2+rand()*6,0,Math.PI*2);q.fill()
+ }
+ }
+ branch(0,0,-.16,82,19,5);
+ q.fillStyle='#552535';q.strokeStyle='#ffda94';q.lineWidth=2;
+ q.fillRect(-53,-24,106,34);q.strokeRect(-53,-24,106,34);
+ q.font='bold 23px serif';q.fillStyle='#ffe8b8';q.textAlign='center';q.fillText('100 ♡',0,1);q.restore()
+}
+function orchard(q,v,visible){
+ if(v.m===3&&visible.has(99))hundredTree(q);
+
  const m=v.m;if(m<0)return;
  const buds=v.order.filter(p=>visible.has(p.id)&&p.kind==='sakura');
  for(const side of [-1,1]){
@@ -1503,7 +1529,11 @@ function lanternLight(q,v,time){
   if(animate&&!motion.matches&&n>v.n&&n-v.n<40)for(let j=max(0,v.n);j<n;j++)v.birth.set(v.list[j],performance.now());
   if(n<v.n)v.birth.clear();
   main.classList.toggle('firstBloom',!n&&v.bud>=0);
+  const hundred=v.m===3&&!v.visible?.has(99);
   v.n=n;v.visible=new Set(v.list.slice(0,n));
+  if(hundred&&v.visible.has(99)&&(animate||v.openingDay===99)&&!motion.matches){
+   celebration(true);v.canvas?.animate?.([{filter:'brightness(1)'},{filter:'brightness(1.35)'},{filter:'brightness(1)'}],{duration:2300})
+  }
   $('grownCount').textContent=v.m<0?(v.day||totalText(n)):n===count(v.m)?'All '+n+' in bloom':n+' of '+count(v.m)+' in bloom';
   if(v.sim){
    $('seasonLine').value=n;
@@ -1555,7 +1585,7 @@ function lanternLight(q,v,time){
   const opened=planted.includes(next);
   const waiting=!monthly&&!sim&&!opened&&!(preview&&window.readNow),missed=preview||monthly?[]:available.filter(i=>i<today&&!planted.includes(i));
   const n=sim&&restore!=null?min(restore,list.length):sim&&run&&!motion.matches?1:list.length;
-  const v=view={m,beds,order,duration:monthly?8:15,list,n:-1,visible:new Set(),birth:new Map(),sim,running:sim&&run&&!motion.matches,clock:0,zoom:1,target:1,cx:561,cy:701,tx:561,ty:701,pick:-1,bud:!sim&&!opened?next:-1,last:performance.now()};
+  const v=view={openingDay:id,m,beds,order,duration:monthly?8:15,list,n:-1,visible:new Set(),birth:new Map(),sim,running:sim&&run&&!motion.matches,clock:0,zoom:1,target:1,cx:561,cy:701,tx:561,ty:701,pick:-1,bud:!sim&&!opened?next:-1,last:performance.now()};
   main.innerHTML=`<div class="haze"></div>${topLine()}
    <section class="gardenIntro"><h1>Our <em>garden</em></h1><p id="grownCount"></p><p class="gardenNote">Each morning, a letter. Each letter, a flower.</p></section>
    <div class="land"><div class="painting"><img alt="" draggable="false" src="${asset(`fuji.webp`)}"><canvas id="bedsView" role="img" aria-label="Garden of your letters. Tap a flower to revisit it."></canvas><canvas class="flutters" aria-hidden="true"></canvas></div>
@@ -1802,20 +1832,20 @@ function waitingRoom(){
  const el=main.querySelector('.until');if(el)el.textContent=Math.floor(left/86400)+'d   '+Math.floor(left/3600)%24+'h   '+Math.floor(left/60)%60+'m   '+left%60+'s  ·  Bahrain'};
  update();setInterval(update,1000)
 }
-function celebration(){
+function celebration(gold=false){
  if(motion.matches)return;
  const box=document.createElement('div');box.className='wishSky';box.setAttribute('aria-hidden','true');
  for(let i=0;i<58;i++){
  const p=document.createElement('i'),a=i*2.4,r=28+Math.random()*138;
  p.style.cssText='--x:'+Math.cos(a)*r+'px;--y:'+Math.sin(a)*r+'px;left:'+(i%2?26:74)+'%;top:'+(i%2?31:20)+'%;animation-delay:'+(i%2?.08:.64)+'s';
- box.append(p)
+ if(gold)p.style.background="linear-gradient(130deg,#fff5ca,#e5a642)";box.append(p)
  }
  document.body.append(box);setTimeout(()=>box.remove(),3900)
 }
 function gardenProgress(v){
  if(v.m<0||!v.n||v.pick>=0||v.zoom>1.1)return;
  const el=main.querySelector('.gardenNote');if(!el)return;
- const line=v.n===count(v.m)?'A whole month of us, in bloom.':v.n>=21?'Even the little branches are flowering.':v.n>=14?'I left the lanterns on for you.':v.n>=7?'The butterflies have found you.':'';
+ const line=v.m===3&&v.visible.has(99)?'100 days. 100 letters. And I still have so much to tell you. ❤️':v.n===count(v.m)?'A whole month of us, in bloom.':v.n>=21?'Even the little branches are flowering.':v.n>=14?'I left the lanterns on for you.':v.n>=7?'The butterflies have found you.':'';
  if(line&&el.dataset.n!==String(v.n)){el.dataset.n=v.n;el.textContent=line}
  if(!line&&el.dataset.n){el.textContent=vows[v.m];delete el.dataset.n}
 }
@@ -2029,7 +2059,7 @@ function readLetter(fresh=false){
  main.innerHTML=`<div class="letterBook"><div class="frontArt" style="${i===BDAY?'background-position:50% 24%;':''}--scene:url(${asset(`${pic}.webp`)})">${ribbon('back',endMusicButton()||btn('star','Keep close','heart','round star'))}</div>
  <article class="leafPage" ${ar?'dir="rtl" lang="ar"':''}>
  <div class="postmark" dir="ltr"><small>${i>=365?occasion(i):date(s.start+i)}<br>${i<365?'Letter '+(i+1)+' of 365':'For you'}</small>${stampArt(i)}</div>
- <h1 dir="auto" ${(i<90||extrasByDay.has(i))&&/^(?:حبيبتي |ام شيخة حبيبتي|حبيبتي[،,])/.test(body)?'style="display:none"':''} ${i===ANNIV?'lang="ar"':''}>${i===BDAY?'My birthday girl,':i===ANNIV?'حبيبتي،':i===WEDDING?'To my bride,':ar?'حبيبتي،':i===0?'For my wife,':i===2?'My love,':i%9===3?'Um '+readerProfile.child+',':i%11===7?readerProfile.also+',':i%3===0?readerProfile.nick+'،':'My love,'}</h1>${body.split('\n\n').map(t=>`<p dir="auto" class="${t==='I will.'?'emphasis':''}">${t}</p>`).join('')}
+ <h1 dir="auto" ${(i<120||extrasByDay.has(i))&&/^(?:حبيبتي |ام شيخة حبيبتي|حبيبتي[،,])/.test(body)?'style="display:none"':''} ${i===ANNIV?'lang="ar"':''}>${i===BDAY?'My birthday girl,':i===ANNIV?'حبيبتي،':i===WEDDING?'To my bride,':ar?'حبيبتي،':i===0?'For my wife,':i===2?'My love,':i%9===3?'Um '+readerProfile.child+',':i%11===7?readerProfile.also+',':i%3===0?readerProfile.nick+'،':'My love,'}</h1>${body.split('\n\n').map(t=>`<p dir="auto" class="${t==='I will.'?'emphasis':''}">${t}</p>`).join('')}
  <p class="sign" ${(i===ANNIV&&body.endsWith('بو شيخة ❤️')||i===79&&body.endsWith('و شيخة ❤️'))?'style="display:none"':''}>${ar?'أحبج للأبد،<br>بو '+readerProfile.childAr:'Forever yours,<br><span class="script">Bu '+readerProfile.child+'</span>'}</p>
  </article><div class="end">${i===364?tag('tour','Play our year','music','glass')+tag('beginning','Back to our first flower','garden','glass minor'):''}${tag('star','Keep this close','heart','glass star')}</div>${i<365?`<div class="dock"><button class="turn" data-a="turn:${i-1}" aria-label="Previous letter" ${i>0?'':'disabled'}>${I('chevron-left')}</button>${tag('planted:'+i,fresh?'See it bloom':'Find its flower','garden','bloomBtn')}<button class="turn" data-a="turn:${i+1}" aria-label="Next letter" ${i<today||preview&&i<364?'':'disabled'}>${I('chevron-right')}</button></div>`:(k=>k.length?`<section class="alsoFor"><h2>More for this moment</h2>${k.map(card).join('')}</section>`:'')(s.opened.filter(k=>k<365&&(i!==373&&(i===377||letters[k][2].includes(i>373?i-366:i-365)))).reverse().slice(0,6))}</div>`;
  if(i<365){const dock=main.querySelector('.dock'),rise=()=>{if(!fresh||main.scrollTop+main.clientHeight>main.scrollHeight*.72){dock.classList.add('up');main.removeEventListener('scroll',rise)}};main.addEventListener('scroll',rise,{passive:true});setTimeout(rise,fresh?1700:0)}
