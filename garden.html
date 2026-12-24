@@ -34,7 +34,7 @@ const favicon=document.createElement('link');favicon.rel='icon';favicon.href=ass
 .eidGlow i{position:absolute;top:25%;left:12%;width:26px;height:43px;border:2px solid #a56535;border-block:5px solid #692c20;border-radius:40%;background:repeating-linear-gradient(0deg,transparent 0 5px,#822e253b 5px 6px),radial-gradient(#fff5bd,#ffb748 51%,#ba4024);box-shadow:0 0 28px #ffc15e;animation:goldsway 5s ease-in-out infinite alternate;transform-origin:50% -130px}.eidGlow i+i{left:auto;right:14%;top:17%;animation-delay:-2s}.eidGlow i:before,.eidGlow i:after{content:'';position:absolute;width:1px;height:320px;bottom:100%;left:50%;background:#ce974b}.eidGlow i:after{height:18px;top:100%;width:3px}.eidGlow span{position:absolute;color:#ffe6a1;font-size:11px;animation:goldlight 3s infinite alternate}
 .eidPaper{outline:2px solid #c69a52;outline-offset:-9px}.eidMail img{filter:sepia(.6) drop-shadow(0 0 12px #eaba54)!important}.eidMail{outline:2px solid #f2c676;outline-offset:3px;border-radius:15px}
 @keyframes goldsway{to{transform:rotate(4deg)}}@keyframes goldlight{from{opacity:.15}to{opacity:1;transform:translateY(-12px)}}@media(prefers-reduced-motion:reduce){.eidGlow *{animation:none!important}}
-</style></head>
+</style><style>.leafPage .sign[hidden]{display:none!important}.leafPage .letterQuiz{margin:1em 0;position:relative;z-index:1;font:inherit;color:inherit}.letterQuiz p{font:inherit;line-height:inherit;margin:0 0 1em}.letterQuiz .quizChoices{display:grid;gap:10px;padding:0 0 20px}.leafPage .quizChoices button{font:inherit;font-size:21px;line-height:1.45;border:1px solid #ffdaaf66;border-radius:22px;background:linear-gradient(115deg,#803651,#62243b);color:#fff8ee;min-height:46px;width:100%;padding:8px 15px;box-shadow:0 4px 8px #5320301c}.quizChoices small{font:14px/1.5 system-ui;color:#765363;text-align:center}.answerSpace{scroll-margin-bottom:130px}@media(prefers-reduced-motion:no-preference){.unfolded{animation:revealNote .5s ease-out both}@keyframes revealNote{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}</style></head>
 <body>
 <div id="world">
 <div id="sky"></div>
@@ -1695,31 +1695,39 @@ function lanterns(){
 function letterExtras(i){
  const page=main.querySelector('.leafPage');if(!page)return;
  if(festive(i)){main.querySelector('.frontArt')?.append(lanterns());page.classList.add('eidPaper')}
- for(const p of extrasByDay.get(i)||[]){
- if(!['quiz','surprise'].includes(p.kind))continue;
- const card=document.createElement('section');card.className='extraCard';card.dir='auto';page.append(card);
- const add=(tag,txt)=>{let el=document.createElement(tag);el.textContent=txt;el.dir='auto';card.append(el);return el};
- add('small',p.kind==='quiz'?'❀   JUST US   ❀':'❀   FOR YOU   ❀');add('p',p.message);
- if(p.kind!=='quiz')continue;
- const win=p.choices.find(o=>o.win);
- if(quizWins.has(p.id)){add('p',win?.reply||'❤️');continue}
- const status=add('div','');status.setAttribute('role','status');
- const controls=p.choices.map((o,index)=>{
- const b=add('button',o.label);b.type='button';
+ const sign=page.querySelector('.sign');
+ const items=(extrasByDay.get(i)||[]).filter(p=>p.kind==='quiz'||p.kind==='surprise');
+ const pending=new Set(items.filter(p=>p.kind==='quiz'&&!quizWins.has(p.id)).map(p=>p.id));
+ if(pending.size)sign.hidden=true;
+ for(const p of items){
+ const box=document.createElement('section');box.className=p.kind==='quiz'?'letterQuiz':'extraCard';box.dir='auto';sign.before(box);
+ const add=(root,tag,txt)=>{const el=document.createElement(tag);el.dir='auto';el.textContent=txt;root.append(el);return el};
+ if(p.kind==='surprise'){add(box,'p',p.message);continue}
+ const [question,...ending]=p.message.split(/\n\s*\n/);
+ add(box,'p',question);
+ const area=add(box,'div','');area.className='answerSpace';area.setAttribute('aria-live','polite');
+ const reveal=(animate)=>{
+ area.replaceChildren();
+ for(const t of ending.length?ending:['❤️'])add(area,'p',t);
+ pending.delete(p.id);if(!pending.size)sign.hidden=false;
+ if(animate){area.classList.add('unfolded');celebration();area.scrollIntoView({block:'nearest',behavior:motion.matches?'instant':'smooth'})}
+ };
+ if(!pending.has(p.id)){reveal(false);continue}
+ const group=add(area,'div','');group.className='quizChoices';
+ p.choices.forEach((choice,index)=>{
+ const b=add(group,'button',choice.label);b.type='button';
  b.onclick=async()=>{
- status.textContent=o.reply;
- if(!o.win)return;
- controls.forEach(x=>x.disabled=true);celebration();
- if(!CLOUD){quizWins.add(p.id);return}
+ if(!pending.has(p.id))return;
+ quizWins.add(p.id);reveal(true);
+ if(!CLOUD)return;
  try{
  if(session.expires_at*1000<Date.now()+90000)await authorize({refresh_token:session.refresh_token},'refresh_token');
  const result=await fetch(cfg.url+'/rest/v1/forever_answers',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({plan:p.id,answer:index})});
- if(!result.ok&&result.status!==409)throw Error();
- quizWins.add(p.id)
- }catch{status.textContent+=' · Couldn’t save. Tap again to retry.';controls.forEach(x=>x.disabled=false)}
- };return b
+ if(!result.ok&&result.status!==409)throw Error()
+ }catch{quizWins.delete(p.id);tell('Your answer couldn’t be saved. You can answer again when you reopen the letter.')}
+ }
  });
- add('small',CLOUD?'He can see when you finish.':'Preview only · Nothing sent')
+ if(CLOUD)add(group,'small','Your answer is shared with him.')
  }
 }
 
@@ -1999,7 +2007,7 @@ function readLetter(fresh=false){
  <article class="leafPage" ${ar?'dir="rtl" lang="ar"':''}>
  <div class="postmark" dir="ltr"><small>${i>=365?occasion(i):date(s.start+i)}<br>${i<365?'Letter '+(i+1)+' of 365':'For you'}</small>${stampArt(i)}</div>
  <h1 dir="auto" ${(i<90||extrasByDay.has(i))&&/^(?:حبيبتي |ام شيخة حبيبتي|حبيبتي[،,])/.test(body)?'style="display:none"':''} ${i===ANNIV?'lang="ar"':''}>${i===BDAY?'My birthday girl,':i===ANNIV?'حبيبتي،':i===WEDDING?'To my bride,':ar?'حبيبتي،':i===0?'For my wife,':i===2?'My love,':i%9===3?'Um '+readerProfile.child+',':i%11===7?readerProfile.also+',':i%3===0?readerProfile.nick+'،':'My love,'}</h1>${body.split('\n\n').map(t=>`<p dir="auto" class="${t==='I will.'?'emphasis':''}">${t}</p>`).join('')}
- <p class="sign" ${(i===ANNIV&&body.endsWith('بو شيخة ❤️')||i===79&&body.endsWith('و شيخة ❤️'))?'style="display:none"':''}>${ar?'أحبج دوم،<br>بو '+readerProfile.childAr:'Forever yours,<br><span class="script">Bu '+readerProfile.child+'</span>'}</p>
+ <p class="sign" ${(i===ANNIV&&body.endsWith('بو شيخة ❤️')||i===79&&body.endsWith('و شيخة ❤️'))?'style="display:none"':''}>${ar?'أحبك للأبد،<br>بو '+readerProfile.childAr:'Forever yours,<br><span class="script">Bu '+readerProfile.child+'</span>'}</p>
  </article><div class="end">${i===364?tag('tour','Play our year','music','glass')+tag('beginning','Back to our first flower','garden','glass minor'):''}${tag('star','Keep this close','heart','glass star')}</div>${i<365?`<div class="dock"><button class="turn" data-a="turn:${i-1}" aria-label="Previous letter" ${i>0?'':'disabled'}>${I('chevron-left')}</button>${tag('planted:'+i,fresh?'See it bloom':'Find its flower','garden','bloomBtn')}<button class="turn" data-a="turn:${i+1}" aria-label="Next letter" ${i<today||preview&&i<364?'':'disabled'}>${I('chevron-right')}</button></div>`:(k=>k.length?`<section class="alsoFor"><h2>More for this moment</h2>${k.map(card).join('')}</section>`:'')(s.opened.filter(k=>k<365&&(i!==373&&(i===377||letters[k][2].includes(i>373?i-366:i-365)))).reverse().slice(0,6))}</div>`;
  if(i<365){const dock=main.querySelector('.dock'),rise=()=>{if(!fresh||main.scrollTop+main.clientHeight>main.scrollHeight*.72){dock.classList.add('up');main.removeEventListener('scroll',rise)}};main.addEventListener('scroll',rise,{passive:true});setTimeout(rise,fresh?1700:0)}
  Landscape.paintIcons();updateStars();letterExtras(i);
