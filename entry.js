@@ -39,7 +39,13 @@ async function enter(auth){
  }
  if(ready!==32)throw Error('Incomplete garden');
  window.bundle=JSON.parse(pieces.join(''));
- const view=document.createElement('iframe');view.title='Forever';view.src='./garden.html';view.allow='autoplay';document.body.append(view)
+ const view=document.createElement('iframe');view.title='Forever';view.src='./garden.html';view.allow='autoplay';view.addEventListener('load',()=>{
+   const doc=view.contentDocument;
+   if(!doc||!doc.location.pathname.endsWith('/garden.html'))return;
+   const milestones=doc.createElement('script');
+   milestones.src='./summer.js';
+   doc.head.append(milestones)
+ });document.body.append(view)
 }
 function problem(){showLogin('Please check your sign-in details and connection.')}
 form.onsubmit=async e=>{e.preventDefault();form.elements[2].disabled=true;try{
