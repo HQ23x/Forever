@@ -127,7 +127,7 @@ function paintMemory(canvas,key,time,cache,pan=0){
  const park=key==='park',rain=key==='rain',night=key==='night',shoes=key==='shoes',grill=key==='grill',tea=key==='tea',scent=key==='scent';
  const film=ramp(8.85,10.65)*(1-ramp(18.45,20)),move=ramp(0,11)*(1-ramp(18,20));
  const aim=rain?[302,328]:park?[365,217]:tea?[430,233]:night?[320,210]:grill?[413,240]:shoes?[320,282]:scent?[295,180]:[320,248];
- if(film<1){
+ const clock=t;if(film<1){if(t>18){t=0;v=0}
  rect(0,0,W,H,ink);c.save();c.translate(320,210);let z=1.06+move*(park?.72:rain?.57:night?.12:.28);c.scale(z,z);c.translate(-320+(320-aim[0])*move+6*sin(v)+pan*5,-210+(210-aim[1])*move+2*cos(v));
  if(park||rain||night){
  layer('city',()=>{
@@ -317,6 +317,7 @@ function paintMemory(canvas,key,time,cache,pan=0){
  c.restore();
  }
 
+ t=clock;v=t*T/14;
  if(film>0){
  const original=c,sec=t-9,u=cl(sec/11),easeIn=ease(u),drift=pan*5+8*sin(u*4);
  if(film<1){
