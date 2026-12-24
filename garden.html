@@ -724,7 +724,7 @@ function endMusicButton(){
 function stopTour(keepSong=false){
  if(tourTimer)clearInterval(tourTimer);
  tourTimer=null;
- if(song&&!keepSong){song.pause();song=null;if(wasPlaying)music.play().catch(()=>{});wasPlaying=false}
+ if(song&&!keepSong){song.pause();song=null;if(wasPlaying)startBed();wasPlaying=false}
 }
 function toggleSong(){
  if(!song)return;
@@ -732,7 +732,7 @@ function toggleSong(){
 }
 function tour(){
  if(today<364)return;
- scene('tour');wasPlaying=!music.paused;music.pause();
+ scene('tour');wasPlaying=!bedMuted;music.pause();
  main.innerHTML=`<header>${btn('atlas','Back to our year','chevron-left')}${brand()}${btn('muteSong','Play our song','music','round soundtrack')}</header><div id="show"></div><div class="yearEnd">${tag('toEnd','Your final letter','mail','glass') }</div>`;
  song=new Audio();
  const player=song;
@@ -1959,7 +1959,34 @@ function readLetter(fresh=false){
 function updateStars(){
  const kept=s.stars.includes(selected);document.querySelectorAll('.star').forEach(b=>{b.setAttribute('aria-pressed',kept);b.setAttribute('aria-label',kept?'Remove from Keep close':'Keep close');if(b.querySelector('span'))b.querySelector('span').textContent=kept?'Kept close':'Keep this close'})
 }
-const music=$('music');music.volume=.37;
+const music=$('music');
+// This private mix already has quarter gain and tapered ends for mobile playback.
+const bedKey='forever-garden-muted';
+let bedMuted=false,bedLoading,bedPending=false;
+try{bedMuted=localStorage.getItem(bedKey)==='1'}catch{}
+function loadBed(){
+ if(!bedLoading)bedLoading=soundFile('instrumental-v1').then(url=>{
+  music.preload='auto';music.src=url;
+ }).catch(err=>{bedLoading=null;throw err});
+ return bedLoading
+}
+function startBed(){
+ if(bedMuted||song||bedPending||!music.paused)return;
+ bedPending=true;
+ const play=()=>{if(!bedMuted&&!song&&!document.hidden)return music.play()};
+ (music.src?Promise.resolve(play()):loadBed().then(play)).catch(()=>{}).finally(()=>{bedPending=false;updateMusic()})
+}
+function toggleBed(){
+ bedMuted=bedPending||!music.paused;
+ try{localStorage.setItem(bedKey,bedMuted?'1':'0')}catch{}
+ if(bedMuted)music.pause();else startBed();
+ updateMusic()
+}
+document.addEventListener('click',e=>{
+ if(!isReady||busy||Date.now()<giftTime||e.target.closest('[data-a="music"],[data-a="logout"],[data-a="tour"],audio'))return;
+ startBed()
+},true);
+
 function updateMusic(){
  document.querySelectorAll('.sound').forEach(b=>{b.setAttribute('aria-pressed',!music.paused);b.setAttribute('aria-label',music.paused?'Play garden music':'Pause garden music');b.innerHTML=I(music.paused?'audio-lines':'pause')+(b.classList.contains('row')?'<span>'+(music.paused?'Play garden music':'Pause garden music')+'</span>':'')})
 }
@@ -2017,7 +2044,7 @@ document.addEventListener('click',e=>{
  case 'pick':archiveMonth=v;main.scrollTop=0;monthChips();list();break;
  case 'tab':tab=v;main.scrollTop=0;list();break;
  case 'mode':s.mode=v;save();if(screen==='atlas')atlas();else if(screen==='home'&&!main.classList.contains('valley'))showGarden();else if(screen==='library'){const at=main.scrollTop;sync();library();main.scrollTop=at}else refreshBed();settings();break;
- case 'music':if(music.paused)soundFile('window-seat').then(url=>{if(!music.src)music.src=url;return music.play()}).catch(()=>tell('Tap again to start music.'));else music.pause();break;
+ case 'music':toggleBed();break;
  case 'settings':settings();break;
  case 'places':places();break;
  case 'bridge':envelopeFor(4);break;
@@ -2083,7 +2110,7 @@ const audioFiles=new Map();
 async function soundFile(name){
  if(audioFiles.has(name))return audioFiles.get(name);
  const parts=await rest('forever_private?item=eq.'+name+'&select=part,payload&order=part.asc');
- if(!parts.length||parts.some((v,i)=>v.part!==i))throw Error();
+ if(!parts.length||(name==='instrumental-v1'&&parts.length!==20)||parts.some((v,i)=>v.part!==i))throw Error();
  const url=URL.createObjectURL(new Blob(parts.map(v=>Uint8Array.from(atob(v.payload),ch=>ch.charCodeAt(0))),{type:'audio/mpeg'}));
  audioFiles.set(name,url);return url
 }
@@ -2106,7 +2133,7 @@ async function hydrate(){
  if(!Object.hasOwn(pending,r.id)){s.stars=s.stars.filter(i=>i!==r.id);if(r.starred)s.stars.push(r.id)}
  }
  syncStatus='Your garden is backed up.';isReady=true;beginGarden();queueSync();
- soundFile('window-seat').then(url=>{if(!music.src)music.src=url}).catch(()=>{});
+ if(!bedMuted)loadBed().catch(()=>{});
  if(today===364)soundFile('our-song').catch(()=>{})
 }
 function queueSync(){
