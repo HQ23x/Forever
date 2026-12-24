@@ -1,0 +1,54 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>Behind the garden · Forever</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:900px;min-height:100vh;background:radial-gradient(ellipse at 75% 0,#563340,transparent 48%),#21171d;color:#fff2eb;font:16px/1.52 system-ui;padding:24px 18px 90px}header,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.bar{justify-content:space-between}header{border-bottom:1px solid #fff2;padding-bottom:14px}em,h1,h2{font-family:Georgia,serif;font-weight:400;margin:0}em{font-size:28px;color:#ffbad0}h1{font-size:clamp(36px,6vw,56px);letter-spacing:-1px;font-style:italic;line-height:1.15;margin:18px 0}h2{font-size:26px;line-height:1.2;margin-bottom:10px}small,label,.dim{color:#e4c4cd;font-size:14px}small{letter-spacing:1.7px;text-transform:uppercase;font-size:12px}button,input,select,textarea{font:inherit;color:inherit;padding:11px 14px;border:1px solid #edafbe55;border-radius:15px;background:#302029;max-width:100%}button{cursor:pointer;min-height:44px}button:hover,button.on,.pink{background:#ffbfd2;color:#451828}input,select,textarea{display:block;width:100%;margin:4px 0 14px}input[type=checkbox]{display:inline;width:19px;height:19px;vertical-align:middle;accent-color:#ffbbce;margin:8px}textarea{resize:vertical;min-height:104px}label{display:block}article,form,.panel{background:#3a2731b8;border:1px solid #ffd5da26;padding:19px;border-radius:23px;margin:14px 0}nav{margin:18px 0}nav button{flex:auto;padding:9px}.badge{color:#f8d599;font-size:14px}.yes{color:#bde5c0}#signin{max-width:460px;margin:45px auto}#notice{color:#ffd994;white-space:pre-line}dialog{border:1px solid #cc9ca9;color:inherit;background:#2c1e25;border-radius:25px;padding:18px;width:min(94%,560px);max-height:90dvh}dialog::backdrop{background:#170e14ce}dialog form{margin:0;border:none;padding:6px}.copy{white-space:pre-wrap;font-size:19px;line-height:1.8;overflow-wrap:anywhere}.line{width:100%;text-align:start;margin-bottom:7px}.line b{display:block;font-size:18px}#content{overflow-wrap:anywhere}.petal{font-size:38px;color:#ffbfcc}.stat{font:italic 23px Georgia;color:#ffd6df}button:disabled{opacity:.6}#summary{display:flex;gap:16px;flex-wrap:wrap}a{color:#ffcddd}
+</style>
+<header><em>❀ Forever</em><small>Private · 2027</small><button hidden id=out>Sign out</button></header>
+<div role=status id=notice></div>
+<form id=signin><div class=petal>❀</div><h1>Behind the garden</h1><p>Plan a surprise, read ahead and see which flowers she kept close.</p><label>Owner email<input required type=email autocomplete=username></label><label>Password<input type=password required autocomplete=current-password></label><button class=pink>Open my planner</button><p class=dim>Use your confirmed Forever owner account. This page is separate from her garden.</p></form>
+<main hidden id=desk><h1>Behind the garden</h1><div id=summary></div><nav><button>Plans</button><button>Letters</button><button>Her garden</button></nav><div id=content></div></main>
+<dialog id=modal><div class=bar><em>Forever</em><button id=closeBtn>Close</button></div><div id=inside></div></dialog>
+<script>
+const cfg={"url":"https://mjbzilfreftprnmlqxcc.supabase.co","publishableKey":"sb_publishable_h9KXZAhjEzkrqYOZAtr2cQ_VsU8cYK6"},$=id=>document.getElementById(id),content=$('content'),modal=$('modal'),inside=$('inside'),notice=$('notice');
+let token='',plans=[],letters=[],blooms=[],answers=[],tab=0;
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+const day=i=>new Date(Date.UTC(2027,0,i+1)).toISOString().slice(0,10),fmt=d=>new Date(d+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'}),today=()=>new Date(Date.now()+10800000).toISOString().slice(0,10);
+async function api(path,method='GET',body){
+ const r=await fetch(cfg.url+'/'+path,{method,cache:'no-store',headers:{apikey:cfg.publishableKey,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});
+ if(!r.ok)throw Error(r.status===401?'Sign in again to continue.':'Could not complete that request. Check access and try again.');return r.status===204?null:r.json()
+}
+const db=(p,...a)=>api('rest/v1/'+p,...a);
+async function load(){
+ [letters,plans,blooms,answers]=await Promise.all(['letters?select=id,title,body,approved&order=id','plans?order=day','blooms?select=id,starred','answers?select=plan,answer'].map(x=>db('forever_'+x)));
+ if(letters.length!==378)throw Error('Only the confirmed owner can enter this planner.');
+ $('signin').hidden=true;$('desk').hidden=$('out').hidden=false;notice.textContent='';render()
+}
+$('signin').onsubmit=async e=>{e.preventDefault();let f=e.target;notice.textContent='Opening…';token='';try{token=(await api('auth/v1/token?grant_type=password','POST',{email:f.elements[0].value.trim(),password:f.elements[1].value})).access_token;f.reset();await load()}catch(ex){notice.textContent=ex.message;token=''}};
+$('out').onclick=async()=>{try{await api('auth/v1/logout?scope=local','POST')}finally{location.reload()}};
+$('closeBtn').onclick=()=>modal.close();document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;render()});
+function render(){
+ document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',tab===i));
+ $('summary').innerHTML=['Approved · '+letters.filter(l=>l.id<365&&l.approved).length+'/365','Opened · '+blooms.filter(b=>b.id<365).length,'Favourites · '+blooms.filter(b=>b.starred).length].map(x=>'<span class=stat>'+x+'</span>').join('');
+ if(tab===0){
+ content.innerHTML='<div class=bar><button class=pink id=add>＋ New plan</button><button id=refresh>Refresh</button></div><p class=dim>Bahrain time · Checks at 8 am and 7 pm. Reminders are private. Only ready quizzes and surprises accompany approved letters. Eid dates appear after confirmation.</p>';
+ $('add').onclick=()=>edit();$('refresh').onclick=()=>load().catch(e=>notice.textContent=e.message);
+ for(let p of [...plans.filter(p=>p.day>=today()),...plans.filter(p=>p.day<today()).reverse()]){
+ let box=document.createElement('article'),reply=answers.find(a=>a.plan===p.id),fixed=['eid','eidiya'].includes(p.kind);
+ box.innerHTML='<div class=bar><small>'+fmt(p.day)+' · '+esc(p.kind)+'</small><span class="badge '+(p.ready?'yes':'')+'">'+(p.ready?'Ready':'To prepare')+'</span></div><h2 dir=auto>'+esc(p.label)+'</h2><div dir=auto>'+esc(p.message)+'</div><p class=dim>'+(p.remind?'Reminders on':'Reminders off')+(reply?' · Answered · '+esc(p.choices[reply.answer]?.label):'')+'</p>';
+ if(!fixed){let b=document.createElement('button');b.textContent='Edit or postpone';b.onclick=()=>edit(p);box.append(b)}content.append(box)
+ }return}
+ content.innerHTML='<label>Find a letter<input id=search type=search placeholder="Search title or message"></label><select id=filter aria-label="Filter letters">'+(tab===1?'<option>All letters</option><option>Approved</option><option>Draft</option>':'<option>Opened</option><option>Favourites</option>')+'</select><div id=list></div>';
+ const show=()=>{let f=$('filter').value,q=$('search').value.toLowerCase(),list=$('list');list.replaceChildren();for(let l of letters){let b=blooms.find(x=>x.id===l.id);if(tab===2&&(!b||f==='Favourites'&&!b.starred)||f==='Approved'&&!l.approved||f==='Draft'&&l.approved||!(l.title+l.body).toLowerCase().includes(q))continue;
+ let el=document.createElement('button');el.className='line';el.innerHTML=(l.id<365?fmt(day(l.id)):'Open When')+' · '+(l.approved?'Approved':'Draft')+(b?.starred?' ♥':'')+'<b dir=auto>'+esc(l.title)+'</b>';el.onclick=()=>{inside.innerHTML='<h2 dir=auto>'+esc(l.title)+'</h2><div class=copy dir=auto>'+esc(l.body)+'</div>';modal.showModal();modal.scrollTop=0};list.append(el)}if(!list.childElementCount)list.textContent=tab===2?'Her opened letters will appear here.':'No matching letters.'};$('search').oninput=$('filter').onchange=show;show()
+}
+function edit(p={}){
+ let choices=p.choices?.length?p.choices:[{label:'انا',reply:'حاولي مرة ثانية 😂❤️'},{label:'انت',reply:'اخيراً اعترفتي 😂❤️',win:true},{label:'نفس الشي',reply:'فكري شوي بعد 😂'}];
+ inside.innerHTML='<form><label>Private title<input name=label maxlength=100 required></label><label>Day<input name=day type=date min=2027-01-01 max=2027-12-31 required></label><label>Type<select name=kind><option value=reminder>Private reminder</option><option value=surprise>Surprise note</option><option value=quiz>Love quiz</option></select></label><label id=note>Text she sees<textarea maxlength=4000 name=message dir=auto></textarea></label><section id=options><p>Choose the winning answer. Other replies let her try again.</p>'+choices.map((c,j)=>'<article><label><input type=radio name=win value='+j+' '+(c.win?'checked':'')+'>Winning answer</label><label>Answer<input dir=auto name=a'+j+' maxlength=90 value="'+esc(c.label)+'"></label><label>Your reply<input dir=auto name=r'+j+' maxlength=240 value="'+esc(c.reply)+'"></label></article>').join('')+'</section><label><input name=ready type=checkbox>Ready</label><label><input type=checkbox name=remind>Remind me</label><p id=error role=status></p><button class=pink>Save plan</button></form>';
+ let form=inside.querySelector('form'),e=form.elements;
+ e.label.value=p.label||'';e.day.value=p.day||[today(),'2027-01-01'].sort().pop();e.kind.value=p.kind||'reminder';e.message.value=p.message||'';e.ready.checked=!!p.ready;e.remind.checked=p.remind!==false;
+ e.kind.onchange=()=>{$('note').hidden=e.kind.value==='reminder';$('options').hidden=e.kind.value!=='quiz';e.message.required=!$('note').hidden};e.kind.onchange();
+ form.onsubmit=async ev=>{ev.preventDefault();let x={label:e.label.value.trim(),day:e.day.value,kind:e.kind.value,message:$('note').hidden?'':e.message.value.trim(),ready:e.ready.checked,remind:e.remind.checked,choices:[]};
+ if(x.kind==='quiz'){x.choices=choices.map((_,i)=>({label:e['a'+i].value.trim(),reply:e['r'+i].value.trim(),win:e.win.value===String(i)}));if(!e.win.value||x.choices.some(o=>!o.label||!o.reply))return $('error').textContent='Complete each answer and choose a winner.'}
+ let save=form.querySelector('button');save.disabled=true;try{let rows=await db('forever_plans'+(p.id?'?id=eq.'+p.id:''),p.id?'PATCH':'POST',x);if(!rows.length)throw Error('No change saved.');modal.close();await load()}catch(err){$('error').textContent=notice.textContent=err.message}finally{save.disabled=false}};
+ modal.showModal();modal.scrollTop=0
+}
+</script></html>
