@@ -3,12 +3,33 @@ window.gardenConfig={"url":"https://mjbzilfreftprnmlqxcc.supabase.co","publishab
 const {url,publishableKey}=window.gardenConfig, form=document.querySelector('form'), message=document.getElementById('status'),retry=document.getElementById('retry');
 const sessionKey='forever-session';
 const launch=Date.UTC(2026,11,31,21);
-for(let j=0;j<27;j++){
- const petal=document.createElement('i');
- petal.style.cssText='left:'+((j*47)%101)+'%;top:'+((j*71)%111-12)+'%;--d:-'+(j%13)+'s;--a:'+(j*137)+'deg;opacity:'+(j%4+1)*.14;
- document.querySelector('main').append(petal)
+const stage=document.querySelector('main'),note=document.getElementById('salute').parentElement;
+const cover=document.getElementById('envelope'),glints=document.querySelector('.glints');
+let fetched=false;
+cover.onclick=async()=>{
+ note.showModal();
+ if(!validKey(invitation)||fetched)return;
+ const title=document.getElementById('salute');
+ title.textContent='لحظة…';
+ try{
+ const response=await fetch(url+'/functions/v1/forever-gate',{method:'POST',cache:'no-store',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:JSON.stringify({invite:invitation,answer:'',previewNote:true})});
+ if(!response.ok)throw Error();
+ const {lines}=await response.json();
+ if(!Array.isArray(lines)||lines.length!==6)throw Error();
+ title.textContent=lines[0];
+ note.querySelectorAll('p,.signed').forEach(n=>n.remove());
+ lines.slice(1).forEach((text,i)=>{const el=document.createElement(i===4?'div':'p');if(i===4)el.className='signed';el.textContent=text;note.append(el)});
+ fetched=true
+ }catch{title.textContent='سنة من الورد'}
+};
+document.getElementById('closeNote').onclick=()=>note.close();
+note.onclick=e=>{if(e.target!==note)return;const b=note.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)note.close()};
+for(let j=0;j<32;j++){
+ const light=document.createElement('i');
+ light.className=j<13?'petal':'firefly';
+ light.style.cssText='left:'+((j*47)%101)+'%;top:'+(j<13?-6:44+j*13%20)+'%;--d:-'+(j*2.79%17)+'s;--s:'+(j<13?13+j%7:3+j%4)+'s;--a:'+(j*137)+'deg;--w:'+(5+j%6)+'px';
+ glints.append(light)
 }
-
 const input=document.getElementById('answer'),submit=form.querySelector('button');
 const invitationKey='forever-invitation-v1';
 const validKey=k=>/^[a-f0-9]{64}$/.test(k);
@@ -93,9 +114,23 @@ form.onsubmit=async e=>{
  const auth=await response.json();keepSession(auth);form.reset();await enter(auth)
  }catch{problem()}
 };
+let timeout,started=false;
 function start(){
+ if(started)return;
+ clearTimeout(timeout);
  const left=Math.ceil((launch-Date.now())/1000);
- if(left>0){message.textContent='Your first flower opens at midnight in Bahrain on 1 January. '+Math.floor(left/86400)+'d '+Math.floor(left/3600)%24+'h '+Math.floor(left/60)%60+'m '+left%60+'s';setTimeout(start,1000);return}
+ if(left>0){
+  [Math.floor(left/86400),Math.floor(left/3600)%24,Math.floor(left/60)%60,left%60].forEach((v,i)=>{
+   const el=document.getElementById('t'+i),next=String(v).padStart(2,'0');
+   if(el.textContent!==next)el.textContent=next
+  });
+  timeout=setTimeout(start,Math.max(40,(launch-Date.now())%1000+12));return
+ }
+ started=true;
+ if(note.open)note.close();
+ stage.className='open';
  try{const saved=JSON.parse(readLocal(sessionKey));if(saved){keepSession(saved);enter(saved).catch(()=>readLocal(sessionKey)?problem():showLogin())}else showLogin()}catch{forget();showLogin()}
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)start()});
+window.addEventListener('pageshow',start);
 start();
