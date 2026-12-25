@@ -280,7 +280,7 @@ function decorate(i){
  if(first&&first.textContent===letters[i][3])first.hidden=true;
  if(letters[i][3].endsWith('بو '+readerProfile.childAr)){const sign=page.querySelector('.sign');if(sign)sign.hidden=true}
  const title=page.querySelector('h1');
- if(title&&letters[i][3].startsWith('حبيبتي '))title.style.display='none';
+ if(title&&/^(?:حبيبتي[ ،,]|ام عبدالرزاق\s|ام شيخة حبيبتي)/.test(letters[i][3]))title.style.display='none';
  gardenActions(i,page);summerMemory(i)
 }
 letterExtras=function(i){original(i);decorate(i);illustrate(i)};
