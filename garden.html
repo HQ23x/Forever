@@ -2193,9 +2193,9 @@ const availableRows=new Set(), cfg=window.gardenConfig;
 let session=null,syncStatus='Connecting…',isReady=false,pendingSync,syncChain=Promise.resolve();
 async function authorize(body,grant){
  const r=await fetch(cfg.url+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
- if(!r.ok)throw Error('Please sign in again.');
+ if(!r.ok){if([400,401,403].includes(r.status))parent.forget();throw Error('Please sign in again.');}
  session=await r.json();
- sessionStorage.setItem('forever-session',JSON.stringify(session))
+ parent.keepSession(session)
 }
 async function rest(path,rows){
  if(!session)throw Error();
@@ -2205,19 +2205,14 @@ async function rest(path,rows){
  return rows?null:r.json()
 }
 function signIn(reason){
- scene('cover');
- main.innerHTML='<div class="front"><div class="inscription"><small>A year of us</small><h1>Forever</h1></div><form class="dedicate"><p></p><input aria-label="Email" autocomplete="username" type="email" placeholder="Email" required><input aria-label="Password" type="password" autocomplete="current-password" placeholder="Password" required><button class="ivory" type="submit">Open our garden</button></form></div>';
- const form=main.querySelector('form');form.querySelector('p').textContent=reason;
- form.onsubmit=async e=>{e.preventDefault();form.lastChild.disabled=true;
- try{await authorize({email:form.elements[0].value.trim(),password:form.elements[1].value},'password');await hydrate()}
- catch{signIn('Please check your invitation and connection.')}
- }
+ scene('cover');main.innerHTML='<div class="front"><div class="dedicate"><p>حبيبتي جربي مرة ثانية 🌸</p><button class="ivory">Try again</button></div></div>';
+ main.querySelector('button').onclick=()=>parent.location.reload()
 }
 async function connectGarden(){
  if(Date.now()<giftTime)return waitingRoom();
  if(!cfg||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)||!cfg.publishableKey?.startsWith('sb_publishable_')){
  scene('cover');main.innerHTML='<div class="front"><div class="inscription"><small>Forever</small><h1>2027</h1></div><div class="dedicate"><p>This garden is still being prepared.</p></div></div>';return}
- try{session=JSON.parse(sessionStorage.getItem('forever-session'));if(!session)return signIn('For your eyes only.');await hydrate()}
+ try{session=parent.liveSession;if(!session)return signIn('For your eyes only.');await hydrate()}
  catch{signIn('Please sign in to reopen your garden.')}
 }
 const audioFiles=new Map();
