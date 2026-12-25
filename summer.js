@@ -252,6 +252,30 @@ function decorate(i){
  const page=main.querySelector('.leafPage');
  if(!page||page.dataset.summer)return;
  page.dataset.summer='1';
+ if(i===334||i===364){
+  const closing=page.querySelector('.sign');
+  if(closing)closing.style.display='none'
+ }
+ if(i===362){
+  const lines=[...page.querySelectorAll(':scope > p:not(.sign)')];
+  if(lines.length===4){
+   const reveal=document.createElement('button');
+   reveal.type='button';reveal.className='summerButton';reveal.textContent='🌸  جوفي الحل';
+   reveal.onclick=()=>{
+    reveal.disabled=true;
+    lines.forEach((line,j)=>{
+     const range=document.createRange();
+     if(!line.firstChild)return;
+     range.setStart(line.firstChild,0);range.setEnd(line.firstChild,1);
+     const first=document.createElement('span');range.surroundContents(first);
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)first.style.transition='color .5s '+j*.36+'s';
+     first.style.color='#cb285c';first.style.textShadow='0 0 9px #ee839999'
+    });
+    reveal.textContent=lines.map(x=>x.textContent[0]).join('')+' ❤️'
+   };
+   lines[3].after(reveal)
+  }
+ }
  const first=page.querySelector('.letterQuiz p');
  if(first&&first.textContent===letters[i][3])first.hidden=true;
  if(letters[i][3].endsWith('بو '+readerProfile.childAr)){const sign=page.querySelector('.sign');if(sign)sign.hidden=true}
